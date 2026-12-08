@@ -1,0 +1,516 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Pesa Rewind</title>
+<meta name="claude:search" content="A private, in-browser spending analyser for Kenyan M-Pesa and I&amp;M Bank PDF statements. Drop in your statements, unlock them with their passwords, and get a category breakdown of where your money went plus a story-style year-in-review with bold animated slides. Everything is read on your own device; nothing is uploaded. Similar to a yearly music recap, but for your spending.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Figtree:wght@500;700;800;900&display=swap" rel="stylesheet">
+<style>
+/* VOICE: playful, confident, a little cheeky — but money-accurate.
+   IDEA: a phone story recap you tap through, for your M-Pesa year.
+   PICTURE: the drop zone is the working thing; the recap itself is the reward.
+   COLOUR+TYPE: deep violet field, hot pink + lime accents; Figtree 900 headlines.
+   LAYOUT: hero band with drop zone → unlock → results (Rewind button, then breakdown). */
+:root{color-scheme:light dark;--bg:light-dark(#fff,#120a1f);--ink:light-dark(#16101f,#f3eefa);--soft:light-dark(#f4f0fa,#1d1330);--line:light-dark(#e6dff0,#2e2244);--mute:light-dark(#62597a,#a99cc2);--vio:#2b0a5c;--pink:#ff3e8a;--lime:#d7f24b;--bar:light-dark(#5b2bd9,#9d7bff)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Figtree,system-ui,-apple-system,"Segoe UI",sans-serif;overflow-x:clip}
+.band{padding:clamp(28px,4vw,60px) max(5vw,16px)}.in{max-width:1100px;margin:0 auto}
+h2{font-size:clamp(24px,3.4vw,32px);line-height:1.1;margin:0 0 6px;font-weight:900;letter-spacing:-.01em;text-wrap:balance}.sub{color:var(--mute);margin:0 0 18px}
+button,select,input{font:inherit;font-size:16px}button{cursor:pointer}:focus-visible{outline:3px solid var(--pink);outline-offset:2px}
+.hide{display:none!important}.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body>
+<style>
+.hero{background:var(--vio);color:#fff;position:relative;overflow:hidden}
+.hero::before,.hero::after{content:"";position:absolute;border-radius:50%;pointer-events:none}
+.hero::before{width:min(52vw,520px);aspect-ratio:1;background:var(--pink);right:-14vw;top:-22vw;opacity:.95}
+.hero::after{width:min(30vw,300px);aspect-ratio:1;border:clamp(22px,3vw,40px) solid var(--lime);left:-9vw;bottom:-12vw}
+.hero .in{position:relative;z-index:1}
+.logo{font-weight:900;letter-spacing:.02em;font-size:14px;opacity:.9}
+.hero h1{font-size:clamp(40px,8vw,84px);line-height:.95;margin:14px 0 12px;font-weight:900;letter-spacing:-.035em;max-width:11ch}
+.hero p.lead{font-size:clamp(17px,2vw,20px);max-width:44ch;margin:0 0 26px;opacity:.92}
+.drop{display:block;border:3px dashed rgba(255,255,255,.55);border-radius:22px;padding:clamp(22px,4vw,40px);background:rgba(255,255,255,.07);cursor:pointer;transition:background .2s,border-color .2s;max-width:760px}
+.drop.over,.drop:hover{background:rgba(255,255,255,.14);border-color:var(--lime)}
+.drop b{display:block;font-size:clamp(22px,3vw,30px);font-weight:900;line-height:1.1}.drop span{opacity:.85}
+.drop .pick{display:inline-block;margin-top:14px;background:var(--lime);color:#111;font-weight:800;padding:11px 20px;border-radius:99px}
+.promise{display:flex;flex-wrap:wrap;gap:8px 18px;margin-top:18px;font-size:14.5px;opacity:.9;max-width:760px}
+.promise i{font-style:normal;background:rgba(0,0,0,.25);padding:5px 12px;border-radius:99px}
+.files{margin-top:20px;max-width:760px;display:grid;gap:8px}
+.file{display:grid;grid-template-columns:auto 1fr auto;gap:10px;align-items:center;background:rgba(255,255,255,.1);border-radius:12px;padding:10px 14px;font-size:14.5px}
+.file .st{font-weight:800;font-size:12.5px;padding:3px 9px;border-radius:99px;background:rgba(255,255,255,.18)}
+.file.ok .st{background:var(--lime);color:#111}.file.locked .st{background:var(--pink)}.file.error .st{background:#ffb4b4;color:#5a0000}
+.file .nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.file .ms{grid-column:2/4;opacity:.8;font-size:13px;margin-top:-4px}
+.pw{margin-top:16px;max-width:760px;background:#fff;color:#16101f;border-radius:18px;padding:18px 20px;box-shadow:0 18px 50px rgba(0,0,0,.35)}
+.pw b{font-size:18px}.pw form{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.pw input{flex:1 1 220px;padding:11px 14px;border:2px solid #d8cfe8;border-radius:12px;min-height:46px}
+.pw button{min-height:46px;padding:0 18px;border-radius:12px;border:0;font-weight:800}
+.pw .go{background:var(--vio);color:#fff}.pw .skip{background:#eee7f6;color:#2b0a5c}
+.pw .err{color:#c0004a;font-weight:700;margin-top:8px;font-size:14px}.pw .tip{color:#62597a;font-size:13.5px;margin-top:8px}
+</style>
+<header class="band hero"><div class="in">
+ <div class="logo">PESA REWIND</div>
+ <h1>Where did your money go?</h1>
+ <p class="lead">Drop in your M-Pesa and I&amp;M Bank statements. You'll get your year as a tap-through story, plus a full breakdown of what you spent on.</p>
+ <label class="drop" id="drop" tabindex="0"><input type="file" id="fi" accept="application/pdf,.pdf" multiple hidden>
+  <b>Drop your statement PDFs here</b><span>A full M-Pesa statement (MySafaricom app or *334#) and/or I&amp;M Bank monthly e-statements. Add as many as you like.</span><br><span class="pick">Choose files</span></label>
+ <div class="promise"><i>🔒 Read on this device only</i><i>Nothing is uploaded or saved</i><i>Passwords stay in this tab</i></div>
+ <div class="files" id="files"></div>
+ <div class="pw hide" id="pw"><b id="pwt">This file is locked</b>
+  <form id="pwf" autocomplete="off"><input type="password" id="pwi" placeholder="Statement password" aria-label="Statement password"><button class="go">Unlock</button><button type="button" class="skip" id="pws">Skip file</button></form>
+  <div class="err hide" id="pwe">That password didn't work. Try again.</div>
+  <div class="tip">Banks usually send the password with the statement, often your ID number or date of birth. The password unlocks the file here in your browser and is forgotten when you close the tab.</div></div>
+</div></header>
+
+<style>
+.ready{background:var(--soft)}.ready .in{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:28px;align-items:center}
+@media(max-width:760px){.ready .in{grid-template-columns:1fr}}
+.ready h2{font-size:clamp(28px,4.4vw,46px)}.play{background:var(--pink);color:#fff;border:0;border-radius:99px;padding:16px 28px;font-weight:900;font-size:19px;min-height:54px;box-shadow:0 10px 30px rgba(255,62,138,.35)}
+.play:hover{transform:translateY(-1px)}.opts{display:grid;gap:12px}.opts label{font-weight:700;font-size:14px;display:grid;gap:5px}
+.opts select,.opts textarea{padding:10px 12px;border:2px solid var(--line);border-radius:12px;background:var(--bg);color:var(--ink);font:inherit;font-size:16px}
+.opts small{color:var(--mute);font-weight:500}
+</style>
+<section class="band ready hide" id="ready"><div class="in">
+ <div><h2 id="hl"></h2><p class="sub" id="hs"></p><button class="play" id="play">▶ Play my Rewind</button></div>
+ <div class="opts">
+  <label>Year <select id="yr"></select></label>
+  <label>Your other numbers &amp; accounts <small>Add your Airtel line or accounts at other banks, separated by commas. Money sent to them won't count as spending.</small><textarea id="mine" rows="2" placeholder="e.g. 0780 123 456, 1234567890"></textarea></label>
+ </div>
+</div></section>
+
+<style>
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px;margin:0 0 30px}
+.tile{background:var(--soft);border-radius:16px;padding:16px}.tile .l{font-size:13.5px;color:var(--mute);font-weight:700}.tile .v{font-size:clamp(24px,3vw,30px);font-weight:900;font-variant-numeric:tabular-nums;line-height:1.15}.tile .s{font-size:13px;color:var(--mute)}
+.crow{display:grid;grid-template-columns:minmax(0,210px) minmax(0,1fr) auto 48px;gap:4px 12px;align-items:center;padding:8px;border-radius:10px;cursor:pointer;border:0;background:none;color:inherit;width:100%;text-align:left}
+.crow:hover{background:var(--soft)}.crow .t{font-weight:800}.crow .bw{height:16px}.crow .b{height:100%;background:var(--bar);border-radius:0 5px 5px 0;min-width:3px}
+.crow .p{color:var(--mute);text-align:right;font-variant-numeric:tabular-nums}.crow .x{grid-column:1/-1;font-size:13px;color:var(--mute);padding-left:2px}
+@media(max-width:600px){.crow{grid-template-columns:minmax(0,1fr) auto 44px}.crow .bw{grid-column:1/-1;grid-row:2}}
+.months{display:flex;gap:6px;align-items:flex-end;height:220px;margin-top:10px}.mc{flex:1;display:flex;flex-direction:column;align-items:center;height:100%;border:0;background:none;color:inherit;padding:0;cursor:pointer}
+.mc .w{flex:1;width:100%;display:flex;align-items:flex-end}.mc .b{width:100%;background:var(--bar);border-radius:5px 5px 0 0;min-height:2px}.mc:hover .b{opacity:.75}
+.mc .v{font-size:12px;color:var(--mute);font-variant-numeric:tabular-nums}.mc .l{font-size:12.5px;margin-top:4px;font-weight:700}
+@media(max-width:520px){.mc .v{display:none}}
+table{border-collapse:collapse;width:100%;font-size:14.5px}th,td{padding:8px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}th{color:var(--mute);font-size:13px}
+.scroll{overflow-x:auto}td select{padding:6px 8px;border-radius:8px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink);font-size:14px;max-width:210px}
+.filters{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0 12px}.filters select,.filters input{padding:9px 12px;border:2px solid var(--line);border-radius:12px;background:var(--bg);color:var(--ink);min-height:44px}
+.btn{border:2px solid var(--ink);background:none;color:var(--ink);border-radius:99px;padding:9px 18px;font-weight:800;min-height:44px}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:36px;margin-top:40px}@media(max-width:820px){.two{grid-template-columns:1fr}}
+td.d{color:var(--mute);font-size:12.5px;max-width:300px}.notes{color:var(--mute);font-size:14px;margin-top:30px}.notes li{margin:4px 0}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:7em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:6.5em;margin-inline-start:-7em;color:var(--mute)}.stack td:empty{display:none}}
+</style>
+<main class="band hide" id="res"><div class="in">
+ <h2>The full breakdown</h2><p class="sub">Click a category or month to see its transactions. If something's in the wrong place, fix it under "Fix categories" and everything updates.</p>
+ <div class="tiles" id="tiles"></div>
+ <h2 style="font-size:22px">By category</h2><div id="cats"></div>
+ <h2 style="font-size:22px;margin-top:34px">By month</h2><div class="months" id="months"></div>
+ <div class="two">
+  <div><h2 style="font-size:22px">Fix categories</h2><p class="sub">Your 40 biggest payees. Changing one moves every payment to that payee.</p><div class="scroll"><table class="stack" id="fix"></table></div></div>
+  <div><h2 style="font-size:22px">Money in, for context</h2><table id="ins"></table>
+   <h2 style="font-size:22px;margin-top:28px">Left out of spending</h2><table id="excl"></table></div>
+ </div>
+ <h2 style="font-size:22px;margin-top:40px">All transactions</h2>
+ <div class="filters"><select id="fc" aria-label="Category"></select><select id="fm" aria-label="Month"></select><input id="fq" placeholder="Search payee or details" aria-label="Search"><button class="btn" id="copy">Copy as CSV</button></div>
+ <p class="sub" id="fs"></p><div class="scroll"><table class="stack" id="tx"></table></div>
+ <ul class="notes"><li>Money moved between your own accounts doesn't count as spending: bank to your M-Pesa, M-Pesa to your bank paybill, and transfers to your own name. Nor do M-Shwari, Sacco or investment deposits.</li><li>Categories are a best guess from payee names. Anything unclear goes under "Sent to people", "Other paybills" or "Other shops & services".</li><li>Foreign-currency (USD) accounts aren't included in the totals.</li></ul>
+</div></main>
+<footer class="band" style="padding-top:0"><div class="in notes">Pesa Rewind runs entirely in your browser. Your PDFs are opened with pdf.js on this device. Nothing is sent anywhere, and closing the tab clears everything.</div></footer>
+<style>
+.rw{position:fixed;inset:0;z-index:100;background:#0b0b0f;display:flex;align-items:center;justify-content:center}
+.ph{position:relative;width:min(100vw,calc(100vh*9/16));height:min(100vh,calc(100vw*16/9));max-width:460px;max-height:820px;border-radius:22px;overflow:hidden;box-shadow:0 30px 80px rgba(0,0,0,.6);font-family:Figtree,system-ui,sans-serif;-webkit-user-select:none;user-select:none}
+@media(max-width:500px){.ph{border-radius:0;max-height:none;height:100%;width:100%}}
+.bars{position:absolute;top:12px;left:12px;right:12px;display:flex;gap:4px;z-index:20}.bars i{flex:1;height:3px;border-radius:2px;background:rgba(255,255,255,.35);overflow:hidden}.bars b{display:block;height:100%;width:0;background:#fff}
+.dk .bars i{background:rgba(0,0,0,.25)}.dk .bars b{background:#111}
+.brand{position:absolute;top:24px;left:16px;z-index:20;font-weight:900;font-size:13px;color:#fff;opacity:.9}.dk .brand{color:#111}
+.sl{position:absolute;inset:0;padding:70px 28px 56px;display:flex;flex-direction:column;justify-content:center;opacity:0;pointer-events:none;transition:opacity .35s;overflow:hidden}.sl.on{opacity:1}
+.sl>*:not(.deco){position:relative;z-index:2}.lt{color:#fff}.dt{color:#111}
+.k{font-size:15px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;opacity:.85;margin-bottom:14px}
+.h{font-size:clamp(30px,8.5vw,44px);font-weight:900;line-height:1.02;letter-spacing:-.02em;overflow-wrap:anywhere}
+.big{font-size:clamp(40px,12vw,68px);font-weight:900;line-height:.98;letter-spacing:-.04em;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.p{font-size:18px;font-weight:600;line-height:1.35;margin-top:16px;opacity:.94}.sm{font-size:14px;font-weight:600;opacity:.75;margin-top:14px}
+.on .up{animation:up .7s cubic-bezier(.2,.8,.2,1) both}.on .d1{animation-delay:.15s}.on .d2{animation-delay:.45s}.on .d3{animation-delay:.8s}.on .d4{animation-delay:1.15s}.on .d5{animation-delay:1.5s}.on .d6{animation-delay:1.85s}
+@keyframes up{from{opacity:0;transform:translateY(28px)}to{opacity:1;transform:none}}
+.deco{position:absolute;z-index:1;border-radius:50%;pointer-events:none}.on .spin{animation:spin 18s linear infinite}@keyframes spin{to{transform:rotate(360deg)}}
+.on .fl{animation:fl 6s ease-in-out infinite alternate}@keyframes fl{to{transform:translate(20px,-30px) scale(1.08)}}
+.ls{list-style:none;margin:20px 0 0;padding:0}.ls li{display:grid;grid-template-columns:36px 1fr;align-items:center;padding:8px 0;border-bottom:2px solid rgba(255,255,255,.18)}.dt .ls li{border-color:rgba(0,0,0,.15)}
+.ls .n{font-size:25px;font-weight:900}.ls .t{font-size:19px;font-weight:800;line-height:1.15;overflow-wrap:anywhere}.ls .s{font-size:13.5px;font-weight:600;opacity:.75}
+.br{height:11px;border-radius:0 6px 6px 0;background:currentColor;margin-top:5px;transform-origin:left}.on .gr{animation:gr 1s cubic-bezier(.2,.8,.2,1) both}@keyframes gr{from{transform:scaleX(0)}}
+.gd{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-top:16px}.gd div{border-radius:14px;padding:11px 12px}.gd .l{font-size:11.5px;font-weight:800;text-transform:uppercase;letter-spacing:.05em;opacity:.85}.gd .v{font-size:18px;font-weight:900;margin-top:3px;line-height:1.1;overflow-wrap:anywhere}
+.pill{display:inline-block;background:#111;color:#d7f24b;font-weight:900;padding:6px 14px;border-radius:99px;font-size:14px;margin-top:18px;align-self:flex-start}
+.nav{position:absolute;inset:0;display:flex;z-index:10}.nav div{flex:1;cursor:pointer}
+.ctl{position:absolute;bottom:14px;right:14px;z-index:25;display:flex;gap:6px}.ctl button,.cls{border:0;border-radius:99px;padding:8px 12px;background:rgba(0,0,0,.4);color:#fff;font:800 13px Figtree,sans-serif;min-height:36px}
+.cls{position:absolute;top:20px;right:14px;z-index:25}
+.hint{position:absolute;bottom:20px;left:0;right:0;text-align:center;font-size:13px;font-weight:700;opacity:.7;z-index:3}
+</style>
+<div class="rw hide" id="rw" role="dialog" aria-label="Your Rewind"><div class="ph" id="ph"><div class="bars" id="bars"></div><div class="brand">PESA REWIND</div><button class="cls" id="cls" aria-label="Close">✕</button><div id="slides"></div><div class="nav"><div id="prev"></div><div id="next"></div></div><div class="ctl"><button id="pause" aria-label="Pause">❚❚</button><button id="again" aria-label="Restart">↺</button></div></div></div>
+<script>
+/* ===== CORE: statement parsing + categorising (no DOM, no network) ===== */
+const Core=(()=>{
+const AMT=/^-?[\d,]+\.\d{2}\s?(?:Cr|Dr)?$/i;
+const num=s=>parseFloat(String(s).replace(/[^\d.\-]/g,''));
+function lines(items,tol){
+  const s=[...items].sort((a,b)=>a.y-b.y||a.x-b.x),out=[];
+  for(const it of s){const L=out[out.length-1];
+    if(L&&Math.abs(L.y-it.y)<=tol)L.items.push(it);else out.push({y:it.y,items:[it]});}
+  out.forEach(L=>L.items.sort((a,b)=>a.x-b.x));return out;
+}
+const text=pg=>lines(pg.items,2.5).map(L=>L.items.map(i=>i.s).join(' ')).join('\n');
+function detect(pages){
+  const t=pages.slice(0,2).map(text).join('\n');
+  if(/M-?PESA STATEMENT/i.test(t)||(/Receipt No/i.test(t)&&/Completion Time/i.test(t)))return'mpesa';
+  if(/Tran Date/i.test(t)&&/Narrative/i.test(t))return'imbank';
+  return null;
+}
+function hdrRow(its,re){const h=its.filter(i=>re.test(i.s));if(!h.length)return null;const y=h[h.length-1].y;return{y,row:its.filter(i=>Math.abs(i.y-y)<3)}}
+function parseMpesa(pages){
+  const p0=text(pages[0]);
+  const name=((p0.match(/Customer Name:?\s*(.+)/i)||[])[1]||'').trim();
+  const phone=((p0.match(/Mobile Number:?\s*([+\d][\d ]{8,})/i)||[])[1]||'').replace(/\D/g,'');
+  const tx=[];let cur=null,lastY=0;
+  for(const pg of pages){
+    const H=hdrRow(pg.items,/^Receipt/i);if(!H)continue;
+    const f=re=>H.row.find(i=>re.test(i.s));
+    const hT=f(/^Completion/i),hS=f(/^Transaction|Status/i),hI=f(/^Paid/i),hO=f(/^Withdrawn/i),hB=f(/^Balance/i);
+    const dL=(hT?hT.x+hT.w:170)+1.5,dR=(hS?hS.x:280)-2,sR=(hI?hI.x:370)-12;
+    cur=null;
+    for(const L of lines(pg.items.filter(i=>i.y>H.y+3),2)){
+      const t=L.items.map(i=>i.s).join(' ').trim();
+      const m=t.match(/^([A-Z0-9]{10})\s+(\d{4}-\d{2}-\d{2})\s+(\d{2}:\d{2}(?::\d{2})?)/);
+      const det=L.items.filter(i=>i.x>=dL&&i.x<dR).map(i=>i.s).join(' ');
+      if(m){
+        const st=L.items.filter(i=>i.x>=dR&&i.x<sR).map(i=>i.s).join(' ');
+        let inn=0,out=0,bal=null;
+        for(const i of L.items.filter(i=>i.x>=sR&&AMT.test(i.s))){
+          const v=num(i.s),r=i.x+i.w;if(v<0){out=-v;continue}
+          const near=[[hI,'i'],[hO,'o'],[hB,'b']].filter(h=>h[0]).map(([h,k])=>[Math.abs(h.x+h.w-r),k]).sort((a,b)=>a[0]-b[0])[0];
+          const k=near?near[1]:'i';if(k==='i')inn=v;else if(k==='o')out=v;else bal=v;}
+        cur={src:'M-Pesa',acct:'M-Pesa',ref:m[1],date:m[2],time:m[3],status:st,inn,out,bal,det};tx.push(cur);lastY=L.y;
+      }else if(cur&&det&&L.y-lastY<24){cur.det+=' '+det;lastY=L.y}
+    }
+  }
+  return{kind:'mpesa',label:'M-Pesa',name,phone,acct:'M-Pesa',currency:'KES',tx:tx.filter(t=>!/fail|cancel|declin|revers/i.test(t.status))};
+}
+function parseIM(pages){
+  const all=pages.slice(0,1).map(text).join('\n');
+  const currency=/US DOLLAR|\bUSD\b/i.test((all.match(/Account Currency\s+(.+)/i)||[])[1]||'')?'USD':'KES';
+  const name=((all.match(/Account Name\s+(.+?)(?:\s+Page \d|$)/im)||[])[1]||'').trim();
+  const acct=((all.match(/Account Number\s+(\S+)/i)||[])[1]||'').trim();
+  const tx=[];
+  for(const pg of pages){
+    const H=hdrRow(pg.items,/Narrative|^Transaction$/i);if(!H)continue;
+    const f=re=>H.row.find(i=>re.test(i.s));
+    const hW=f(/^Withdrawal/i),hD=f(/^Deposit/i),hB=f(/^Balance/i);if(!hW||!hD||!hB)continue;
+    const nx=Math.min(...H.row.filter(i=>i.x>hB.x+hB.w-1).map(i=>i.x),hB.x+hB.w+15);
+    const stop=pg.items.filter(i=>i.y>H.y&&(/^Total$/i.test(i.s)||/^Balance as of/i.test(i.s))&&i.x<hW.x).map(i=>i.y);
+    const bot=stop.length?Math.min(...stop):1e9,mid=(hW.x+hW.w+hD.x)/2;
+    const rows=[],narr=[];
+    for(const L of lines(pg.items.filter(i=>i.y>H.y+3&&i.y<bot-2),2.5)){
+      const f0=L.items[0];const nar=L.items.filter(i=>i.x>=nx-3).map(i=>i.s).join(' ');
+      if(/^\d{2}-\d{2}-\d{2,4}$/.test(f0.s)&&f0.x<hW.x-60){
+        let wd=0,dp=0,bal=null;
+        for(const i of L.items.filter(i=>AMT.test(i.s)&&i.x<nx-3)){
+          if(i.x>=hB.x-12){bal=num(i.s)*(/Dr/i.test(i.s)?-1:1);continue}
+          if(i.x+i.w<mid)wd=num(i.s);else dp=num(i.s);}
+        rows.push({y:L.y,d:f0.s,wd,dp,bal,n:nar?[[L.y,nar]]:[]});
+      }else if(nar)narr.push([L.y,nar]);
+    }
+    for(const [y,t] of narr){let best=null,bd=1e9;for(const r of rows){const d=Math.abs(r.y-y);if(d<bd){bd=d;best=r}}if(best&&bd<=20)best.n.push([y,t])}
+    for(const r of rows){
+      const det=r.n.sort((a,b)=>a[0]-b[0]).map(x=>x[1]).join(' ').trim();if(/^B\/F$/i.test(det))continue;
+      const [d,m,y]=r.d.split('-');
+      tx.push({src:'Bank',acct,date:(y.length===2?'20'+y:y)+'-'+m+'-'+d,time:'',inn:r.dp,out:r.wd,bal:r.bal,det,ref:''});
+    }
+  }
+  return{kind:'imbank',label:'I&M Bank '+currency,name,acct,currency,tx};
+}
+function parse(pages){const k=detect(pages);if(k==='mpesa')return parseMpesa(pages);if(k==='imbank')return parseIM(pages);return null}
+
+/* ---------- categorising ---------- */
+const CATS=['Sent to people','Rent & housing','Fuel & transport','Groceries & household','Eating out','Bills & utilities','Airtime & data','Subscriptions & apps','Shopping','Health','Education','Personal care','Leisure & outings','Betting','Government & tax','Small traders','Other paybills','Other shops & services','Cash withdrawals','Mobile money (Airtel)','Loans & credit','Fees & charges','Savings & investments','Own accounts (excluded)'];
+const NOT_SPEND=new Set(['Savings & investments','Own accounts (excluded)']);
+const KW=[
+ ['Rent & housing',/\brent\b|landlord|caretaker|apartments?\b|properties|housing/i],
+ ['Eating out',/restaurant|caf[eé]|coffee|java|kfc|chicken inn|pizza|simbisa|burger|grill|artcaffe|kilimanjaro|domino|glovo|uber ?eats|bolt food|eatery|bakery|bakers|food ?court|samosa|swahili dish|kitchen|bar & |\bbar\b|lounge|galitos|big square|cafee|havendine|hotel/i],
+ ['Groceries & household',/naivas|quick ?mart|carrefour|\bmaf \d|chandarana|clean ?shelf|tuskys|magunas|eastmatt|supermarke?t|mini ?mart|butcher|jibu|greengrocer|green grocer|\bfarm\b|mama mboga|dairy|wines? (?:&|and) spirits/i],
+ ['Fuel & transport',/astrol|rubis|total ?energ|totalenergies|\btotal\b.*(?:station|kiambu|road)|shell|\bola\b|kenol|galana|lexo|petrol|petroleum|\bfuel|service station|gulf energy|luqman|fadli|uber|\bbolt\b|little cab|matatu|parking|parkngo|park services|expressway|car ?wash|autopro|auto ?xpress|tyres?\b|garage|spares|motors?\b|toll/i],
+ ['Bills & utilities',/kplc|kenya power|water (?:co|company|services)|nairobi water|zuku|faiba|\bjtl\b|safaricom home|fibre|internet|wi-?fi|vijiji|networks?\b|\bisp\b|dstv|gotv|startimes/i],
+ ['Airtime & data',/airtime|bundle purchase|data bundles?|safaricom offers|-SAFARICOM$/i],
+ ['Subscriptions & apps',/netflix|spotify|showmax|youtube|apple\.com|itunes|google \*|google play|anthropic|claude|openai|chatgpt|icloud|prime video|canva|adobe|microsoft|real-debrid|torbox|patreon|subscription/i],
+ ['Shopping',/aliexpress|jumia|kilimall|amazon|temu|shein|miniso|textile|fashion|shoes|electronics|phone (?:and|&) computer|accessories|drapers|boutique|hardware|furniture|mall\b|forwarders|courier|dhl|g4s|fargo|eneba|alpha gym/i],
+ ['Health',/hospital|clinic|medical|pharma|chemist|pharmacy|health|\bsha\b|nhif|dental|laborator|amurt|ananda marga/i],
+ ['Education',/school|universit|college|academy|knec|udemy|coursera|tuition/i],
+ ['Personal care',/barber|salon|\bspa\b|beauty|cuts\b|kinyozi/i],
+ ['Betting',/sportpesa|betika|odibets|mozzart|betin\b|22bet|shabiki|betway|\bbet\b|lotto|casino|gamemania/i],
+ ['Government & tax',/\bkra\b|e-? ?citizen|county|ntsa|huduma|immigration|\becs\b/i],
+ ['Leisure & outings',/entertainment|cinema|\bclub\b|resort|lodge|guest ?house|\bpark\b|games|steam|playstation|gym|fitness|homestead|woodfarm|lady ?wood|safari/i],
+];
+const BRANDS=[['Astrol',/astrol/i],['Naivas',/naivas/i],['Quickmart',/quick ?mart/i],['Carrefour',/carrefour|\bmaf \d/i],['Chandarana',/chandarana/i],['Cleanshelf',/clean ?shelf/i],['Rubis',/rubis/i],['TotalEnergies',/total ?energ|\btotal\b.*(?:station|kiambu|road|voi)/i],['Shell',/shell/i],['Ola',/\bola\b/i],['Kenol',/kenol/i],['Chicken Inn',/chicken inn/i],['Simbisa',/simbisa/i],['KFC',/kfc/i],['Java House',/java/i],['Artcaffe',/artcaffe/i],['Glovo',/glovo/i],['Uber',/uber/i],['Bolt',/\bbolt\b/i],['KPLC',/kplc|kenya power/i],['Zuku',/zuku/i],['Safaricom',/safaricom/i],['Netflix',/netflix/i],['Spotify',/spotify/i],['Showmax',/showmax/i],['YouTube Premium',/youtube/i],['Claude',/anthropic|claude/i],['ChatGPT',/openai|chatgpt/i],['AliExpress',/aliexpress/i],['Jumia',/jumia/i],['Jibu',/jibu/i],['SportPesa',/sportpesa/i],['Betika',/betika/i],['Odibets',/odibets/i],['Goodlife',/goodlife/i],['Pharmaplus',/pharmaplus/i]];
+const JUNK=/\s*(?:with you should be handled|To verify the validity|Original conversation)[\s\S]*$/i;
+const titleCase=s=>s.toLowerCase().replace(/\b([a-z])/g,c=>c.toUpperCase());
+function phoneKey(s){ // -> {pre6,suf3} from 2547XXXXXXXX, 07XXXXXXXX or masked 0740***813 / 254740***813
+  const t=String(s).replace(/\s/g,'');const m=t.match(/^(?:\+?254|0)(\d{1,3})\d*?\**(\d{3})$/);
+  if(!m)return null;const d=t.replace(/^\+/,'').replace(/^0/,'254');return{pre:d.slice(0,6),suf:d.slice(-3)};
+}
+function payeeOf(t){
+  const d=t.det.replace(JUNK,'').replace(/\s+/g,' ').trim();let m;
+  if(t.src==='M-Pesa'){
+    if(m=d.match(/Customer (?:Transfer|Send Money) to\s*-?\s*(\S+)\s+(.+)/i))return{kind:'person',num:m[1],name:titleCase(m[2])};
+    if(m=d.match(/Payment to Small Business to\s*-?\s*(\S+)\s+(.+)/i))return{kind:'trader',num:m[1],name:titleCase(m[2])};
+    if(m=d.match(/Pay ?Bill(?: Online)? to (\d+)\s*-\s*(.+?)(?:\s+Acc\.?\s*(.*))?$/i))return{kind:'paybill',num:m[1],name:m[2].trim(),acc:(m[3]||'').trim()};
+    if(m=d.match(/(?:Merchant Payment|Buy Goods)(?: Online)? to (\d+)\s*-\s*(.+)$/i))return{kind:'merchant',num:m[1],name:m[2].trim()};
+    if(m=d.match(/Withdrawal At Agent Till (\d+)\s*-\s*(.+)/i))return{kind:'cash',name:'Cash at agent'};
+    if(/airtime/i.test(d))return{kind:'airtime',name:'Airtime'};
+    return{kind:'other',name:d.slice(0,60)};
+  }
+  if(m=d.match(/^(254\d{9})\/MPESA Payment/i))return{kind:'phone',num:m[1],name:''};
+  if(m=d.match(/Airtel Money to (\d+)/i))return{kind:'airtel',num:m[1],name:'Airtel Money '+m[1].slice(0,6)+'…'+m[1].slice(-3)};
+  if(m=d.match(/^([A-Za-z][A-Za-z .']+)\/(?:Personal|Family) Transfer/i))return{kind:'person',name:titleCase(m[1])};
+  const c=d.replace(/\b[A-Za-z]*\d{3,4}\s+\d{6}PRCR\d+/g,'').replace(/\b\d{6}PRCR\d+/g,'').replace(/\s+/g,' ').trim();
+  return{kind:'card',name:c.slice(0,60)};
+}
+function makeCtx(statements,extra){
+  const phones=[],accts=[],names=new Set(),extras=[];
+  for(const s of statements){
+    if(s.phone){const k=phoneKey(s.phone);if(k)phones.push(k)}
+    if(s.acct&&/\d/.test(s.acct)){const a=s.acct.replace(/[^\dX]/gi,'');const p=a.match(/^\d+/),q=a.match(/\d+$/);if(p&&q)accts.push({pre:p[0],suf:q[0],len:a.length})}
+    for(const w of (s.name||'').toUpperCase().split(/[^A-Z']+/))if(w.length>1)names.add(w);
+  }
+  for(const e of (extra||'').split(/[,\n;]+/).map(x=>x.trim()).filter(Boolean)){const k=phoneKey(e.replace(/\D/g,'').length>=9?e:'x');if(k)phones.push(k);else extras.push(e.toLowerCase())}
+  return{phones,accts,names,extras};
+}
+const ownPhone=(ctx,n)=>{const k=n&&phoneKey(n);return!!k&&ctx.phones.some(p=>p.pre===k.pre&&p.suf===k.suf)};
+const ownAcct=(ctx,s)=>(String(s).match(/\d{8,16}/g)||[]).some(n=>ctx.accts.some(a=>n.startsWith(a.pre)&&n.endsWith(a.suf)&&Math.abs(n.length-a.len)<=2));
+const ownName=(ctx,nm)=>{if(!nm||!ctx.names.size)return false;let c=0;for(const w of nm.toUpperCase().split(/[^A-Z']+/))if(ctx.names.has(w))c++;return c>=Math.min(2,ctx.names.size)};
+function classify(t,ctx){
+  const p=t.payee,d=t.det;
+  if(t.out>0){
+    if(ctx.extras.some(e=>d.toLowerCase().includes(e)||p.name.toLowerCase().includes(e)))return'Own accounts (excluded)';
+    if((p.kind==='phone'||p.kind==='airtel'||p.kind==='person')&&ownPhone(ctx,p.num))return'Own accounts (excluded)';
+    if(ownAcct(ctx,p.acc||'')||(t.src==='Bank'&&ownAcct(ctx,d)))return'Own accounts (excluded)';
+    if(p.kind==='person'&&ownName(ctx,p.name))return'Own accounts (excluded)';
+    if(/reversal/i.test(d))return'Own accounts (excluded)';
+    if(/M-?Shwari Deposit|Lock Savings|KCB M-?PESA (?:Deposit|Target)|sacco|unit trust|money market|\bMMF\b|investment|ziidi|AIB CAPITAL|\bCIC\b|sanlam|zimele|britam|etica|cytonn|old mutual|stocks?\b|shares\b/i.test(d))return'Savings & investments';
+    if(/loan repayment|OD Loan|fuliza|OD Recovery|M-? ?KOPA|hustler fund|\btala\b|\bbranch\b|zenka|\bwatu\b|\bmogo\b|okash|creditinfo|digital score/i.test(d))return'Loans & credit';
+    if(/\bcharges?\b|excise duty|\bfees?\b|commission|ledger fee/i.test(d)&&!/school|universit/i.test(d))return'Fees & charges';
+    for(const [c,re] of KW)if(re.test(p.name+' '+(p.kind==='card'||p.kind==='other'?d:'')))return c;
+    if(p.kind==='person'||p.kind==='phone')return'Sent to people';
+    if(p.kind==='airtel')return'Mobile money (Airtel)';
+    if(p.kind==='trader')return'Small traders';
+    if(p.kind==='cash'||/withdrawal/i.test(d))return'Cash withdrawals';
+    if(p.kind==='airtime')return'Airtime & data';
+    if(p.kind==='paybill')return'Other paybills';
+    return'Other shops & services';
+  }
+  if(/Transfer from Bank|M-?Shwari Withdraw|reversal/i.test(d)||ownName(ctx,d.replace(/.*(?:from|FROM)\s*-?\s*(?:\S*\*\S*\s+)?/,''))||(t.src==='Bank'&&ownAcct(ctx,d)))return'IN: Own transfers & savings';
+  if(/loan disburse|overdraft of credit|fuliza/i.test(d))return'IN: Loans';
+  if(/sacco|unit trust|fixed income|money market|\bFOSA\b|investment|sanlam|zimele/i.test(d))return'IN: Savings & investments';
+  if(/Funds received from|Customer Transfer from|Deposit of Funds|friend/i.test(d))return'IN: From people';
+  return'IN: Income & other';
+}
+function brandOf(t){const s=t.payee.name+' '+t.det;for(const[b,re]of BRANDS)if(re.test(s))return b;
+  if(t.cat==='Sent to people'||t.cat==='Small traders')return t.payee.name;
+  return titleCase(t.payee.name.replace(/\s+(?:LTD|LIMITED|LIMITE|LT|CO|COMPA.*|ENTERPRISES?)\.?$/i,'').replace(/\s+\d+$/,''))||'Unknown';}
+function build(statements,extra){
+  const kes=statements.filter(s=>s.currency==='KES');const ctx=makeCtx(statements,extra);
+  const names={};// masked mpesa names for bank phone payments
+  const seen=new Set(),tx=[];
+  for(const s of kes)for(const t of s.tx){
+    const key=[t.src,t.acct,t.date,t.time,t.ref,t.out,t.inn,t.bal,t.det.slice(0,40)].join('|');if(seen.has(key))continue;seen.add(key);
+    t.payee=payeeOf(t);tx.push(t);
+    if(t.payee.kind==='person'&&t.payee.num){const k=phoneKey(t.payee.num);if(k)names[k.pre+k.suf]=t.payee.name}
+  }
+  for(const t of tx){if(t.payee.kind==='phone'){const k=phoneKey(t.payee.num);t.payee.name=(k&&names[k.pre+k.suf])||('Number '+t.payee.num.slice(0,6)+'…'+t.payee.num.slice(-3))}
+    t.cat=classify(t,ctx);t.brand=brandOf(t)}
+  tx.sort((a,b)=>(a.date+a.time)<(b.date+b.time)?1:-1);
+  const usd=statements.filter(s=>s.currency!=='KES').reduce((a,s)=>a+s.tx.reduce((x,t)=>x+t.out,0),0);
+  return{tx,ctx,usd};
+}
+function stats(tx,year){
+  const T=tx.filter(t=>!year||t.date.startsWith(year));
+  const sp=T.filter(t=>t.out>0&&!NOT_SPEND.has(t.cat));
+  const sum=(a,f)=>a.reduce((x,t)=>x+f(t),0);
+  const by=(a,k)=>{const m=new Map();for(const t of a){const key=k(t);const o=m.get(key)||{k:key,v:0,n:0};o.v+=t.out;o.n++;m.set(key,o)}return[...m.values()].sort((a,b)=>b.v-a.v)};
+  const total=sum(sp,t=>t.out),cats=by(sp,t=>t.cat),months=by(sp,t=>t.date.slice(0,7)).sort((a,b)=>a.k<b.k?-1:1);
+  const merch=by(sp.filter(t=>!['Sent to people','Mobile money (Airtel)','Own accounts (excluded)','Fees & charges','Loans & credit','Cash withdrawals','Airtime & data','Rent & housing','Small traders','Other paybills','Own accounts (excluded)','Savings & investments'].includes(t.cat)),t=>t.brand);
+  const people=by(sp.filter(t=>t.cat==='Sent to people'),t=>t.payee.name);
+  const days=by(sp,t=>t.date);const wd=['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
+  const week=wd.map((w,i)=>({k:w,n:sp.filter(t=>new Date(t.date+'T12:00:00').getDay()===i).length})).sort((a,b)=>b.n-a.n);
+  const hrs=new Array(24).fill(0);sp.forEach(t=>{if(t.time)hrs[+t.time.slice(0,2)]++});
+  const dates=T.map(t=>t.date).sort();const first=dates[0],last=dates[dates.length-1];
+  const span=first?Math.max(1,(new Date(last)-new Date(first))/864e5+1):1;
+  const fuel=sp.filter(t=>t.cat==='Fuel & transport'&&/astrol|rubis|total|shell|ola|kenol|galana|lexo|petrol|fuel|station|luqman|fadli|energ/i.test(t.det));
+  const ins=by(T.filter(t=>t.inn>0).map(t=>({...t,out:t.inn})),t=>t.cat);
+  return{T,sp,total,cats,months,merch,people,days,week,hrs,first,last,span,
+    count:sp.length,mp:sp.filter(t=>t.src==='M-Pesa').length,bank:sp.filter(t=>t.src==='Bank').length,
+    small:sp.filter(t=>t.out<=200).length,fees:sum(sp.filter(t=>t.cat==='Fees & charges'),t=>t.out),
+    eat:sp.filter(t=>t.cat==='Eating out'),subs:by(sp.filter(t=>t.cat==='Subscriptions & apps'),t=>t.brand),fuel,
+    savedIn:sum(T.filter(t=>t.cat==='Savings & investments'),t=>t.out),own:sum(T.filter(t=>t.cat==='Own accounts (excluded)'),t=>t.out),ins};
+}
+return{parse,detect,build,stats,CATS,NOT_SPEND,titleCase};
+})();
+if(typeof module!=='undefined')module.exports=Core;
+
+</script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const K=n=>Math.round(n).toLocaleString('en-KE');
+const kk=n=>n>=1e6?(n/1e6).toFixed(2).replace(/0$/,'')+'M':n>=1e4?Math.round(n/1e3)+'k':K(n);
+const MON=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const mlab=m=>MON[+m.slice(5,7)-1];
+const dlab=d=>{const[y,m,dd]=d.split('-');return +dd+' '+['January','February','March','April','May','June','July','August','September','October','November','December'][+m-1]+' '+y};
+const files=[],pws=[],over=new Map();let model=null,S=null,locked=null;
+function lib(){const L=window.pdfjsLib;if(L&&!L.GlobalWorkerOptions.workerSrc)L.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';return L}
+
+/* ---------- files ---------- */
+function renderFiles(){
+  $('#files').innerHTML=files.map(r=>`<div class="file ${r.state}"><span class="st">${{ok:'Read',locked:'Locked',error:'Problem',reading:'Reading…',skipped:'Skipped'}[r.state]}</span><span class="nm">${esc(r.name)}</span><span></span>${r.msg?`<span class="ms">${esc(r.msg)}</span>`:''}</div>`).join('');
+}
+const openDoc=(buf,pw)=>lib().getDocument({data:new Uint8Array(buf.slice(0)),password:pw||undefined,isEvalSupported:false}).promise;
+async function readDoc(r,doc){
+  r.state='reading';renderFiles();const pages=[];
+  for(let i=1;i<=doc.numPages;i++){const pg=await doc.getPage(i),vp=pg.getViewport({scale:1}),c=await pg.getTextContent();
+    pages.push({items:c.items.filter(x=>x.str&&x.str.trim()).map(x=>({s:x.str.trim(),x:x.transform[4],y:vp.height-x.transform[5],w:x.width}))});}
+  doc.destroy();r.buf=null;
+  const s=Core.parse(pages);
+  if(!s){r.state='error';r.msg="This doesn't look like an M-Pesa or I&M Bank statement, so it can't be read yet."}
+  else{r.state='ok';r.st=s;r.msg=s.label+' · '+s.tx.length+' transactions'+(s.currency!=='KES'?' (not counted, foreign currency)':'')}
+  renderFiles();
+}
+async function tryOpen(r){
+  for(const pw of ['',...pws]){
+    try{const d=await openDoc(r.buf,pw);await readDoc(r,d);return true}
+    catch(e){if(e&&e.name==='PasswordException')continue;r.state='error';r.msg='This PDF could not be opened.';renderFiles();return false}
+  }
+  r.state='locked';r.msg='';renderFiles();return false;
+}
+function note(m){files.push({name:m,state:'error',msg:''});renderFiles()}
+async function addFiles(list){
+  if(!lib()){note('The PDF reader is still loading. Try again in a moment.');return}
+  for(const f of list){
+    if(!/pdf$/i.test(f.type)&&!/\.pdf$/i.test(f.name)){files.push({name:f.name,state:'error',msg:'Not a PDF file.'});renderFiles();continue}
+    const r={name:f.name,state:'reading',buf:await f.arrayBuffer()};files.push(r);renderFiles();await tryOpen(r);
+  }
+  nextLocked();update();
+}
+function nextLocked(){
+  locked=files.find(r=>r.state==='locked')||null;$('#pw').classList.toggle('hide',!locked);$('#pwe').classList.add('hide');
+  if(locked){$('#pwt').textContent='“'+locked.name+'” is password-protected';$('#pwi').value='';$('#pwi').focus()}
+}
+$('#pwf').addEventListener('submit',async e=>{e.preventDefault();if(!locked)return;const pw=$('#pwi').value;if(!pw)return;
+  try{const d=await openDoc(locked.buf,pw);pws.push(pw);$('#pwi').value='';await readDoc(locked,d);
+    for(const r of files.filter(r=>r.state==='locked'))await tryOpen(r);nextLocked();update();}
+  catch(err){if(err&&err.name==='PasswordException'){$('#pwe').classList.remove('hide');$('#pwi').select()}else{locked.state='error';locked.msg='This PDF could not be opened.';renderFiles();nextLocked()}}
+});
+$('#pws').addEventListener('click',()=>{if(locked){locked.state='skipped';locked.buf=null;renderFiles();nextLocked()}});
+const fi=$('#fi'),drop=$('#drop');
+fi.addEventListener('change',()=>{addFiles([...fi.files]);fi.value=''});
+drop.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();fi.click()}});
+['dragenter','dragover'].forEach(t=>drop.addEventListener(t,e=>{e.preventDefault();drop.classList.add('over')}));
+['dragleave','drop'].forEach(t=>drop.addEventListener(t,e=>{e.preventDefault();drop.classList.remove('over')}));
+drop.addEventListener('drop',e=>addFiles([...e.dataTransfer.files]));
+
+/* ---------- model ---------- */
+function update(){
+  const sts=files.filter(r=>r.state==='ok').map(r=>r.st);
+  if(!sts.some(s=>s.currency==='KES')){$('#ready').classList.add('hide');$('#res').classList.add('hide');return}
+  model=Core.build(sts,$('#mine').value);
+  model.tx.forEach(t=>{if(over.has(t.brand))t.cat=over.get(t.brand)});
+  const yc={};model.tx.forEach(t=>{const y=t.date.slice(0,4);yc[y]=(yc[y]||0)+1});
+  const ys=Object.keys(yc).sort().reverse(),sel=$('#yr'),prev=sel.value,touched=sel.dataset.touched;
+  sel.innerHTML=ys.map(y=>`<option value="${y}">${y} · ${yc[y]} transactions</option>`).join('')+'<option value="">All dates</option>';
+  sel.value=touched&&(ys.includes(prev)||prev==='')?prev:ys.slice().sort((a,b)=>yc[b]-yc[a])[0];
+  render();
+}
+const first=()=>{const s=files.find(r=>r.st&&r.st.kind==='mpesa')||files.find(r=>r.st&&r.st.name);const n=((s&&s.st.name)||'').trim().split(/\s+/)[0]||'';return n?Core.titleCase(n):''};
+const nOk=()=>files.filter(r=>r.state==='ok').length;
+function render(){
+  const y=$('#yr').value;S=Core.stats(model.tx,y);const nm=first();
+  $('#ready').classList.remove('hide');$('#res').classList.remove('hide');
+  $('#hl').textContent=(nm?nm+', you':'You')+' spent KSh '+K(S.total)+(y?' in '+y:'');
+  $('#hs').textContent=S.first?`${dlab(S.first)} to ${dlab(S.last)} · ${K(S.count)} payments across ${nOk()} statement${nOk()>1?'s':''}`:'No transactions in this period.';
+  const per=S.total/Math.max(1,S.span/30.44),pp=S.cats.find(c=>c.k==='Sent to people');
+  $('#tiles').innerHTML=[['Total spent','KSh '+K(S.total),'Not counting own transfers or savings'],['Per month','KSh '+K(per),'Averaged over '+Math.round(S.span)+' days'],['Payments',K(S.count),S.mp+' M-Pesa · '+S.bank+' bank'],['Sent to people',pp?Math.round(100*pp.v/Math.max(1,S.total))+'%':'0%',pp?'KSh '+K(pp.v):'None']].map(t=>`<div class="tile"><div class="l">${t[0]}</div><div class="v">${t[1]}</div><div class="s">${t[2]}</div></div>`).join('');
+  const mx=S.cats[0]?.v||1;
+  $('#cats').innerHTML=S.cats.map(c=>{const tops=new Map();S.sp.filter(t=>t.cat===c.k).forEach(t=>tops.set(t.brand,(tops.get(t.brand)||0)+t.out));
+    const tp=[...tops].sort((a,b)=>b[1]-a[1]).slice(0,3).map(([b,v])=>esc(b)+' ('+K(v)+')').join(', ');
+    return`<button class="crow" data-c="${esc(c.k)}"><span class="t">${esc(c.k)}</span><span class="bw"><span class="b" style="display:block;width:${(100*c.v/mx).toFixed(1)}%"></span></span><span class="n">KSh ${K(c.v)}</span><span class="p">${(100*c.v/S.total).toFixed(1)}%</span><span class="x">${c.n} payments · ${tp}</span></button>`}).join('');
+  const mm=Math.max(1,...S.months.map(m=>m.v));
+  $('#months').innerHTML=S.months.map(m=>`<button class="mc" data-m="${m.k}" title="${mlab(m.k)} ${m.k.slice(0,4)}: KSh ${K(m.v)}"><span class="v">${kk(m.v)}</span><span class="w"><span class="b" style="height:${(100*m.v/mm).toFixed(1)}%"></span></span><span class="l">${mlab(m.k)}${y?'':' ’'+m.k.slice(2,4)}</span></button>`).join('');
+  const out=new Map();S.T.filter(t=>t.out>0).forEach(t=>{const o=out.get(t.brand)||{v:0,n:0,c:t.cat};o.v+=t.out;o.n++;out.set(t.brand,o)});
+  const opts=c=>Core.CATS.map(x=>`<option${x===c?' selected':''}>${esc(x)}</option>`).join('');
+  $('#fix').innerHTML='<thead><tr><th>Payee</th><th class="n">KSh</th><th>Category</th></tr></thead><tbody>'+[...out].sort((a,b)=>b[1].v-a[1].v).slice(0,40).map(([b,o])=>`<tr><td data-l="Payee">${esc(b)} <span style="color:var(--mute)">×${o.n}</span></td><td class="n" data-l="KSh">${K(o.v)}</td><td data-l="Category"><select data-b="${esc(b)}" aria-label="Category for ${esc(b)}">${opts(o.c)}</select></td></tr>`).join('')+'</tbody>';
+  $('#ins').innerHTML=S.ins.map(i=>`<tr><td>${esc(i.k.replace('IN: ',''))}</td><td class="n">${K(i.v)}</td></tr>`).join('')||'<tr><td>None</td></tr>';
+  $('#excl').innerHTML=`<tr><td>To your own accounts</td><td class="n">${K(S.own)}</td></tr><tr><td>Into savings &amp; investments</td><td class="n">${K(S.savedIn)}</td></tr>`+(model.usd?`<tr><td>USD account spending (not converted)</td><td class="n">$${model.usd.toFixed(2)}</td></tr>`:'');
+  const fc=$('#fc'),fm=$('#fm'),cv=fc.value,mv=fm.value;
+  fc.innerHTML='<option value="">All categories</option>'+Core.CATS.map(c=>`<option>${esc(c)}</option>`).join('');fc.value=cv;
+  fm.innerHTML='<option value="">All months</option>'+[...new Set(S.T.map(t=>t.date.slice(0,7)))].sort().map(m=>`<option value="${m}">${mlab(m)} ${m.slice(0,4)}</option>`).join('');fm.value=[...fm.options].some(o=>o.value===mv)?mv:'';
+  drawTx();
+}
+function rows(){const c=$('#fc').value,m=$('#fm').value,q=$('#fq').value.toLowerCase().trim();
+  return S.T.filter(t=>(!c||t.cat===c)&&(!m||t.date.startsWith(m))&&(!q||(t.brand+' '+t.det).toLowerCase().includes(q)))}
+function drawTx(){const r=rows(),so=r.reduce((a,t)=>a+t.out,0),si=r.reduce((a,t)=>a+t.inn,0);
+  $('#fs').textContent=`${r.length} transactions · out KSh ${K(so)} · in KSh ${K(si)}`;
+  $('#tx').innerHTML='<thead><tr><th>Date</th><th>Payee</th><th>Category</th><th class="n">Out</th><th class="n">In</th><th>Details</th></tr></thead><tbody>'+r.slice(0,400).map(t=>`<tr><td data-l="Date" class="n">${t.date}</td><td data-l="Payee">${esc(t.brand)}</td><td data-l="Category">${esc(t.cat.replace('IN: ','In: '))}</td><td class="n" data-l="Out">${t.out?K(t.out):''}</td><td class="n" data-l="In">${t.inn?K(t.inn):''}</td><td class="d" data-l="Details">${esc(t.src)} · ${esc(t.det.slice(0,110))}</td></tr>`).join('')+(r.length>400?'<tr><td colspan="6" style="color:var(--mute)">Showing the first 400. Narrow the filters to see more.</td></tr>':'')+'</tbody>'}
+['#fc','#fm','#fq'].forEach(s=>$(s).addEventListener('input',drawTx));
+$('#yr').addEventListener('change',()=>{$('#yr').dataset.touched=1;render()});
+let mt;$('#mine').addEventListener('input',()=>{clearTimeout(mt);mt=setTimeout(update,500)});
+$('#cats').addEventListener('click',e=>{const b=e.target.closest('.crow');if(!b)return;$('#fc').value=b.dataset.c;$('#fm').value='';drawTx();$('#tx').scrollIntoView({behavior:'smooth',block:'start'})});
+$('#months').addEventListener('click',e=>{const b=e.target.closest('.mc');if(!b)return;$('#fm').value=b.dataset.m;$('#fc').value='';drawTx();$('#tx').scrollIntoView({behavior:'smooth',block:'start'})});
+$('#fix').addEventListener('change',e=>{const s=e.target.closest('select');if(!s)return;over.set(s.dataset.b,s.value);model.tx.forEach(t=>{if(t.brand===s.dataset.b)t.cat=s.value});render()});
+$('#copy').addEventListener('click',async e=>{const btn=e.currentTarget,q=v=>'"'+String(v).replace(/"/g,'""')+'"';
+  const csv=['Date,Source,Payee,Category,Out,In,Details',...rows().map(t=>[t.date,t.src,q(t.brand),q(t.cat),t.out||'',t.inn||'',q(t.det)].join(','))].join('\n');
+  try{await navigator.clipboard.writeText(csv);btn.textContent='Copied ✓'}catch(_){btn.textContent="Couldn't copy"}setTimeout(()=>btn.textContent='Copy as CSV',2000)});
+/* ---------- rewind ---------- */
+const deco=(c,st)=>`<div class="deco ${c}" style="${st}"></div>`;
+function slides(){
+  const y=$('#yr').value,nm=first(),out=[],add=(bg,dark,h)=>out.push({bg,dark,h});
+  const tot=Math.max(1,S.total),pp=S.cats.find(c=>c.k==='Sent to people'),share=pp?pp.v/tot:0,per=S.total/Math.max(1,S.span/30.44);
+  add('#2b0a5c',0,deco('fl','width:420px;height:420px;background:#ff3e8a;right:-180px;top:-120px')+deco('fl','width:260px;height:260px;background:#ffcf1f;left:-110px;bottom:-60px;animation-delay:-2s')+`<div class="k up d1">${nm?esc(nm)+", it's that time":"It's that time"}</div><div class="h up d2" style="font-size:clamp(46px,14vw,78px)">Your ${y?esc(y):'money'} in shillings</div><div class="p up d3">Every M-Pesa and bank payment, wrapped up. Ready?</div><div class="hint">Tap to start →</div>`);
+  add('#ff3e8a',0,deco('spin','width:360px;height:360px;border:38px solid #2b0a5c;left:-150px;bottom:-150px')+`<div class="k up d1">You hit "send"</div><div class="big up d2"><span class="cnt" data-to="${S.count}">0</span></div><div class="h up d3">times</div><div class="p up d4">That's about ${Math.max(1,Math.round(S.count/S.span))} a day: ${K(S.mp)} on M-Pesa and ${K(S.bank)} from the bank.</div>`);
+  add('#2d46ff',0,deco('fl','width:300px;height:300px;background:#14c6d8;right:-120px;bottom:-90px')+`<div class="k up d1">All in, you spent</div><div class="h up d2">KSh</div><div class="big up d2"><span class="cnt" data-to="${Math.round(S.total)}">0</span></div><div class="p up d3">About KSh ${K(per)} a month.</div><div class="sm up d4">Not counting transfers to your own accounts or savings.</div>`);
+  const t5=S.cats.slice(0,5),m5=t5[0]?.v||1;
+  add('#ff6a1a',0,`<div class="k up d1">Your top categories</div><div class="h up d1">Where it all went</div><ol class="ls">${t5.map((c,i)=>`<li class="up d${i+2}"><span class="n">${i+1}</span><div><div class="t">${esc(c.k)}</div><div class="s">KSh ${K(c.v)} · ${Math.round(100*c.v/tot)}%</div><div class="br gr" style="width:${Math.max(4,100*c.v/m5).toFixed(1)}%"></div></div></li>`).join('')}</ol>`);
+  if(share>=.25&&S.people.length){const fav=[...S.people].sort((a,b)=>b.n-a.n)[0];
+    add('#0c5b55',0,deco('fl','width:340px;height:340px;background:#ff3e8a;opacity:.85;right:-160px;top:-100px')+`<div class="k up d1" style="color:#ffcf1f">Plot twist</div><div class="h up d2" style="color:#ffcf1f">Your #1 wasn't a shop. It was <em>people.</em></div><div class="p up d3">${Math.round(share*100)}% of your spending went straight to other people. That's <b style="color:#ffcf1f">${S.people.length} different people</b>.</div><div class="p up d4">Your most frequent: <b style="color:#ffcf1f">${esc(fav.k)}</b>, ${fav.n} times.</div>`)}
+  else if(S.cats[0])add('#0c5b55',0,`<div class="k up d1" style="color:#ffcf1f">Your number one</div><div class="h up d2" style="color:#ffcf1f">${esc(S.cats[0].k)}</div><div class="p up d3">${Math.round(100*S.cats[0].v/tot)}% of everything you spent, across ${S.cats[0].n} payments.</div>`);
+  const top=S.merch[0];
+  if(top){const fu=S.fuel.length,fs=S.fuel.reduce((a,t)=>a+t.out,0);
+    add('#d7f24b',1,deco('spin','width:300px;height:300px;border:34px dashed #111;right:-120px;bottom:-110px')+`<div class="k up d1">Your top spot</div><div class="big up d2">${esc(top.k)}</div><div class="p up d3"><b>${top.n} visit${top.n>1?'s':''}</b> · KSh ${K(top.v)}</div>${fu>=6?`<div class="p up d4">Across every pump, you filled up <b>${fu} times</b>: KSh ${K(fs)} on fuel.</div><div class="pill up d5">Certified road warrior</div>`:''}`)}
+  if(S.merch.length>=3)add('#6c2bd9',0,`<div class="k up d1">Your top places</div><div class="h up d1">On repeat</div><ol class="ls">${S.merch.slice(0,5).map((m,i)=>`<li class="up d${i+2}"><span class="n">${i+1}</span><div><div class="t">${esc(m.k)}</div><div class="s">${m.n} visit${m.n>1?'s':''} · KSh ${K(m.v)}</div></div></li>`).join('')}</ol>`);
+  if(S.eat.length>=3){const ev=S.eat.reduce((a,t)=>a+t.out,0),g=S.merch.find(m=>S.sp.some(t=>t.brand===m.k&&t.cat==='Groceries & household'));
+    add('#e8283c',0,deco('fl','width:280px;height:280px;background:#ffcf1f;left:-110px;top:-80px')+`<div class="k up d1">Eating out</div><div class="big up d2"><span class="cnt" data-to="${S.eat.length}">0</span> meals</div><div class="p up d3">KSh ${K(ev)} on food you didn't cook.</div>${g?`<div class="p up d4">Plus <b>${g.n} ${esc(g.k)} run${g.n>1?'s':''}</b> to stock the kitchen.</div>`:''}`)}
+  if(S.subs.length){const sv=S.subs.reduce((a,s)=>a+s.v,0);
+    add('#ffcf1f',1,deco('spin','width:240px;height:240px;background:#ff6a1a;border-radius:30%;right:-70px;top:120px')+`<div class="k up d1">Your top subscription</div><div class="h up d2">${esc(S.subs[0].k)}</div><div class="big up d3" style="margin-top:12px">KSh ${K(S.subs[0].v)}</div><div class="p up d4">${S.subs.length>1?'Then '+S.subs.slice(1,3).map(s=>esc(s.k)).join(' and ')+'. ':''}Subscriptions came to KSh ${K(sv)} altogether.</div>`)}
+  if(S.days[0]&&S.months.length>=2){const fm=S.months.filter(m=>!(m.k===S.first.slice(0,7)&&+S.first.slice(8)>8)&&!(m.k===S.last.slice(0,7)&&+S.last.slice(8)<22)),ms=[...S.months].sort((a,b)=>b.v-a.v),lo=[...(fm.length?fm:S.months)].sort((a,b)=>a.v-b.v)[0],FN=m=>dlab(m+'-01').replace(/^1 /,'').replace(/ \d+$/,'');
+    add('#10153a',0,deco('fl','width:380px;height:380px;background:#2d46ff;right:-170px;bottom:-140px')+`<div class="k up d1">Biggest single day</div><div class="h up d2" style="color:#ff8a7a">${dlab(S.days[0].k)}</div><div class="big up d3">KSh ${K(S.days[0].v)}</div><div class="p up d4">Your biggest month was <b style="color:#ff8a7a">${FN(ms[0].k)}</b> at KSh ${kk(ms[0].v)}. ${FN(lo.k)} was the quietest, at KSh ${kk(lo.v)}.</div>`)}
+  if(S.count){const mxh=Math.max(...S.hrs),hr=S.hrs.indexOf(mxh),hl=h=>(h%12||12)+(h<12?' am':' pm'),w0=S.week[0],w6=S.week[6];
+    add('#14c6d8',1,`<div class="k up d1">Your spending habits</div><div class="h up d2">${w0.k} is your big day</div><div class="p up d3">You made <b>${w0.n} payments on ${w0.k}s</b>, more than any other day. ${w6.k}s were quietest, with ${w6.n}.</div><div class="p up d4">${mxh>0?`Your M-Pesa peak hour is <b>${hl(hr)}</b>. `:''}<b>${K(S.small)} payments</b> were KSh 200 or less. Small stuff adds up.</div>`)}
+  if(S.fees>0)add('#111',0,deco('spin','width:320px;height:320px;border:30px solid #ff6a1a;left:-150px;top:-140px;opacity:.5')+`<div class="k up d1">The not-so-fun stat</div><div class="h up d2">Fees &amp; charges took</div><div class="big up d3" style="color:#ff6a1a">KSh <span class="cnt" data-to="${Math.round(S.fees)}">0</span></div><div class="p up d4">Transaction charges, excise duty and bank fees.</div>`);
+  const skip=new Set(['Sent to people','Mobile money (Airtel)','Other paybills','Other shops & services','Fees & charges','Loans & credit','Cash withdrawals','Small traders']);
+  const tc=(S.cats.find(c=>!skip.has(c.k))||{}).k;
+  const noun={'Fuel & transport':'Road Warrior','Eating out':'Foodie','Groceries & household':'Home Chef','Shopping':'Shopaholic','Subscriptions & apps':'Streamer','Betting':'Risk Taker','Rent & housing':'Homebody','Bills & utilities':'Bill Boss','Health':'Wellness Warrior','Education':'Lifelong Learner','Leisure & outings':'Weekend Explorer','Personal care':'Fresh One','Airtime & data':'Always-Online One','Government & tax':'Model Citizen'}[tc]||'Money Mover';
+  const adj=share>=.3?'Generous':S.small/Math.max(1,S.count)>.4?'Small-Change':'Steady',persona=`The ${adj} ${noun}`;
+  const why=(share>=.3?'You look after your people first. ':'')+(tc?`After that, most of your money went on ${tc.toLowerCase()}.`:'');
+  add('linear-gradient(160deg,#ff3e8a 0%,#6c2bd9 55%,#2d46ff 100%)',0,deco('fl','width:260px;height:260px;background:#ffcf1f;right:-90px;top:60px')+`<div class="k up d1">Your money personality</div><div class="h up d2" style="font-size:clamp(38px,11vw,60px)">${persona}</div><div class="p up d3">${esc(why)}</div>`);
+  const mb=[...S.months].sort((a,b)=>b.v-a.v)[0];
+  const g=[['Total spent','KSh '+kk(S.total),'#2d46ff','#fff'],['Payments',K(S.count),'#ff3e8a','#fff'],['Top spot',top?top.k:'None','#d7f24b','#111'],['Top category',S.cats[0]?.k||'None','#ff6a1a','#fff'],['Per month','KSh '+kk(per),'#ffcf1f','#111'],['Meals out',String(S.eat.length),'#6c2bd9','#fff'],['Biggest month',mb?mlab(mb.k):'None','#14c6d8','#111'],['Fees','KSh '+kk(S.fees),'#111','#ff6a1a']];
+  add('#f4efe6',1,`<div class="k up d1">Pesa Rewind ${esc(y)}</div><div class="h up d1" style="font-size:clamp(26px,7.5vw,36px)">${nm?esc(nm)+"'s":'Your'} year in shillings</div><div class="gd up d2">${g.map(x=>`<div style="background:${x[2]};color:${x[3]}"><div class="l">${x[0]}</div><div class="v">${esc(x[1])}</div></div>`).join('')}</div><div class="sm up d3">${esc(persona)}${S.first?' · '+dlab(S.first)+' to '+dlab(S.last):''}</div>`);
+  return out;
+}
+let cur=0,t0=0,paused=false,el=0,raf=0,SL=[],BS=[];const DUR=7000;
+const rwOpen=()=>!$('#rw').classList.contains('hide');
+function countUp(e){const to=+e.dataset.to,st=performance.now();(function f(n){const p=Math.min(1,(n-st)/1400),v=1-Math.pow(1-p,3);e.textContent=Math.round(to*v).toLocaleString('en-KE');if(p<1&&rwOpen())requestAnimationFrame(f)})(st)}
+function go(n){n=Math.max(0,Math.min(SL.length-1,n));SL[cur]?.classList.remove('on');cur=n;const s=SL[cur];void s.offsetWidth;s.classList.add('on');
+  $('#ph').classList.toggle('dk',s.dataset.dark==='1');s.querySelectorAll('.cnt').forEach(e=>{e.textContent='0';setTimeout(()=>countUp(e),400)});
+  BS.forEach((b,i)=>b.style.width=i<cur?'100%':'0');el=0;t0=performance.now()}
+function tick(n){if(!rwOpen())return;if(!paused){el=n-t0;const p=Math.min(1,el/DUR);BS[cur].style.width=p*100+'%';if(p>=1&&cur<SL.length-1)go(cur+1)}else t0=n-el;raf=requestAnimationFrame(tick)}
+function openRw(){if(!S)return;const s=slides();$('#slides').innerHTML=s.map(x=>`<section class="sl ${x.dark?'dt':'lt'}" data-dark="${x.dark}" style="background:${x.bg}">${x.h}</section>`).join('');
+  $('#bars').innerHTML=s.map(()=>'<i><b></b></i>').join('');SL=[...document.querySelectorAll('.sl')];BS=[...document.querySelectorAll('#bars b')];
+  $('#rw').classList.remove('hide');document.body.style.overflow='hidden';paused=false;$('#pause').textContent='❚❚';cur=0;go(0);cancelAnimationFrame(raf);raf=requestAnimationFrame(tick);$('#cls').focus()}
+function closeRw(){$('#rw').classList.add('hide');document.body.style.overflow='';cancelAnimationFrame(raf);$('#play').focus()}
+$('#play').addEventListener('click',openRw);$('#cls').addEventListener('click',closeRw);
+$('#next').addEventListener('click',()=>go(cur+1));$('#prev').addEventListener('click',()=>go(cur-1));
+$('#pause').addEventListener('click',e=>{paused=!paused;e.currentTarget.textContent=paused?'▶':'❚❚'});
+$('#again').addEventListener('click',()=>{paused=false;$('#pause').textContent='❚❚';go(0)});
+addEventListener('keydown',e=>{if(!rwOpen())return;if(e.key==='ArrowRight'||e.key===' '){e.preventDefault();go(cur+1)}if(e.key==='ArrowLeft')go(cur-1);if(e.key==='Escape')closeRw()});
+}
+
+</script>
+</body></html>
